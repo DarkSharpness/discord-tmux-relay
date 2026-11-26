@@ -8,6 +8,15 @@ def config_home(pid,key,default):
             return pathlib.Path(v.decode())
     return pathlib.Path.home()/default
 
+def project_names(cwd):
+    # Codex labels its title with the project, which is the git root when cwd
+    # is inside a repository, so a TUI opened in a subdirectory shows the repo
+    # name rather than the directory name.
+    path=pathlib.Path(cwd);names={path.name.lower()}
+    for parent in (path,*path.parents):
+        if (parent/'.git').exists():names.add(parent.name.lower());break
+    return names
+
 def select_codex(rows,paths,title,cwd):
     # The TUI sets its title from the selected thread. Do not pick the newest
     # thread or the daemon's newest file: either could be a different client.
@@ -29,7 +38,7 @@ def select_codex(rows,paths,title,cwd):
     if len(matched)==1: return matched[0]
     if len(matched)>1: raise ValueError('The Codex title matches multiple sessions. Give the native conversation a unique name.')
     label=normalized.rsplit(' | ',1)[0].strip()
-    generic=not label or label.lower() in ('codex','codex cli',pathlib.Path(cwd).name.lower())
+    generic=not label or label.lower() in {'codex','codex cli',*project_names(cwd)}
     # The daemon may retain a file from before /new. A generic title is never
     # evidence that its sole open file is the currently selected conversation.
     if generic:return None  # Fresh TUI: wait for its selected thread title.

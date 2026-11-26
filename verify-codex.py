@@ -22,4 +22,14 @@ for rows,title in (([long,dict(long,id='c',name=long['name']+'第二个')],long[
  else:raise AssertionError('Decorated/truncated title collision must fail closed')
 assert m.select_codex([a,b],set(),'[ ! ] Action Required | 会话 A | project','/project')['id']=='a'
 assert m.select_codex([dict(a,source='app-server')],set(),'⠋ 会话 A | project','/project')['id']=='a'
+import tempfile
+with tempfile.TemporaryDirectory() as tmp:
+ repo=pathlib.Path(tmp,'repo');sub=repo/'docs'/'deep';sub.mkdir(parents=True);(repo/'.git').mkdir()
+ # A fresh TUI in a repo subdirectory titles itself with the repo name: pending, not ambiguous.
+ assert m.select_codex([],set(),'repo',str(sub)) is None
+ assert m.select_codex([],set(),'⠋ repo',str(sub)) is None
+ assert m.select_codex([],set(),'deep',str(sub)) is None
+ try:m.select_codex([],set(),'other',str(sub))
+ except ValueError:pass
+ else:raise AssertionError('Unrelated title in a subdirectory must not be treated as a fresh TUI')
 print('PASS: all spinner frames, approval blink states, microphone prefix, long title, collisions and new-thread pending.')
