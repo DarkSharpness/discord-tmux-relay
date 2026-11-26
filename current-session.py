@@ -44,6 +44,34 @@ def select_codex(rows,paths,title,cwd):
     if generic:return None  # Fresh TUI: wait for its selected thread title.
     raise ValueError('Waiting for an unambiguous Codex session identity. No input is being sent.')
 
+def parked_transcript(base,job):
+    # The TUI can show a parked job instead of the session it started with;
+    # sessions/<pid>.json then keeps the old sessionId and names the job here.
+    if not isinstance(job,str) or not re.fullmatch(r'[a-fA-F0-9-]{8,36}',job):return None
+    paths=list((base/'projects').glob('*/'+job+'*.jsonl'))
+    if len(paths)>1: raise ValueError('Multiple Claude transcripts match the parked job. No input is being sent.')
+    return paths[0] if paths else None
+
+def transcript_title(path):
+    title=None
+    try:
+        with open(path,encoding='utf-8',errors='replace') as f:
+            for line in f:
+                if '"custom-title"' not in line and '"agent-name"' not in line:continue
+                try:o=json.loads(line)
+                except ValueError:continue
+                title=o.get('customTitle') or o.get('agentName') or title
+    except OSError:return None
+    return title
+
+def pick_parked(parked,session,pane_title):
+    # Follow the transcript whose title the pane shows; otherwise the one written last.
+    label=pane_title.lstrip('✳✻✽✶✢· ').strip()
+    hits=[p for p in (parked,session) if label and transcript_title(p)==label]
+    if len(hits)==1:return hits[0]==parked
+    mtime=lambda p:p.stat().st_mtime if p.exists() else -1
+    return mtime(parked)>mtime(session)
+
 def resolve(t):
     pid=t['pid']; cwd=t['cwd']
     if t['agent']=='claude':
@@ -58,6 +86,9 @@ def resolve(t):
         if not paths:
             project=re.sub(r'[^a-zA-Z0-9]','-',data.get('cwd') or cwd)
             paths=[base/'projects'/project/(sid+'.jsonl')]
+        parked=parked_transcript(base,data.get('parkedJobId'))
+        if parked and pick_parked(parked,paths[0],t['title']):
+            sid,paths=parked.stem,[parked]
         return {'id':sid,'log':str(paths[0]),'title':t['title'].lstrip('✳✻✽✶✢· ').strip() or data.get('name') or 'New Claude conversation','agent':'claude'}
     base=config_home(pid,'CODEX_HOME','.codex')
     rows=[]
