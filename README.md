@@ -157,6 +157,8 @@ sudo loginctl enable-linger "$USER"
 
 Lingering keeps the relay service available. It does **not** recreate tmux sessions or restart models after a machine reboot.
 
+Without `systemd --user` (for example inside a container), `./start-relay.sh` runs the relay in a detached tmux session named `discord-relay`. It holds a `flock` on `relay.lock` in the data directory so only one instance runs, and restarts the relay 5 seconds after it exits. Stop it with `tmux kill-session -t discord-relay`.
+
 ### 6. Connect a channel
 
 Create a text channel and invoke **`/connect`**. Select the tmux pane that should receive its messages. The picker displays each pane's location and working directory.
