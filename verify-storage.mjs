@@ -31,9 +31,9 @@ try{
  // the final checkpoint succeeds.
  const tickCode=source.slice(source.indexOf('let polling=false'),source.indexOf('client.once('));
  let unavailable=true,polls=0,writes=0;const notices=[],restored=[];
- const tick=new Function('cfg','serial','refresh','save','poll','client','post','redact','pauseMessage','console',tickCode+';return tick;')(
+ const tick=new Function('cfg','serial','refresh','save','poll','client','post','redact','pauseMessage','console','directPeerReply',tickCode+';return tick;')(
   {bindings:[{channel:'test'}]},(_k,fn)=>fn(),async()=>{},async()=>{writes++;if(unavailable)throw Object.assign(Error('full'),{code:'ENOSPC'});},
-  async()=>{polls++;},{channels:{fetch:async()=>({send:async p=>notices.push(p)})}},async(_c,p)=>restored.push(p),s=>s,notice,{error:()=>{}});
+  async()=>{polls++;},{channels:{fetch:async()=>({send:async p=>notices.push(p)})}},async(_c,p)=>restored.push(p),s=>s,notice,{error:()=>{}},null);
  await tick();await tick();assert.equal(polls,0);assert.equal(writes,2);assert.equal(notices.length,1);assert.equal(restored.length,0);
  unavailable=false;await tick();assert.equal(polls,1);assert.equal(restored.length,1);
  await tick();assert.equal(restored.length,1);

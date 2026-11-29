@@ -13,8 +13,6 @@ import {groupReply} from './reply-groups.mjs';
 import {ModelAvatars} from './model-avatars.mjs';
 import {addressedText,directPeerReply,memberChatInput,peerPrompt,peerTerminal,sendPeerInput} from './peer-relay.mjs';
 import {PeerMessages,writePeerMarkdown} from './peer-parts.mjs';
-import {agentCommand,canAccess,labChannels,labWorkers,validateConfig} from './lab-access.mjs';
-import {readWorkerKey,workerBackends} from './worker-protocol.mjs';
 const dir=dataDir,cfg=JSON.parse(await readFile(join(dir,'config.json'),'utf8'));
 if(!/^\d{17,20}$/.test(cfg.owner)||!/^\d{17,20}$/.test(cfg.guild)||!Array.isArray(cfg.bindings))throw Error('Invalid config.json: run npm run init first.');
 const stateFile=join(dir,'state.json');let state=JSON.parse(await readFile(stateFile,'utf8').catch(()=>'{}'));
