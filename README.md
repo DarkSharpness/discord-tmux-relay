@@ -1,6 +1,6 @@
 # Discord tmux Relay
 
-Use a Discord channel to talk to Codex or Claude Code already running in a Linux tmux pane. Keep the terminal as the source of truth and use Discord as a mobile chat interface.
+Use a Discord channel to talk to Codex, Claude Code, or Antigravity CLI (`agy`) already running in a Linux tmux pane. Keep the terminal as the source of truth and use Discord as a mobile chat interface.
 
 **One channel → one tmux pane → whichever supported agent is currently running there.**
 
@@ -308,7 +308,7 @@ Important files:
 | `format.mjs` | Table formatting and message splitting |
 | `math.mjs`, `math-render.mjs` | Bounded local formula rendering and fallback |
 
-The current Codex adapter reads `state_5.sqlite` and matches the pane title against session metadata. It handles known spinner/approval decorations and refuses ambiguous matches. The Claude adapter reads per-process session metadata and project JSONL files. These are implementation details of the native clients, not stable public APIs.
+The current Codex adapter reads `state_5.sqlite` and matches the pane title against session metadata. It handles known spinner/approval decorations and refuses ambiguous matches. The Claude adapter reads per-process session metadata and project JSONL files. The Antigravity CLI (`agy`, verified with 1.5.20) adapter needs no hook or settings change: the `agy` process keeps `presence/<conversation>.lock` open for the conversation it shows, which follows new conversations, `/clear`, and `/resume`, and the relay reads that conversation's `brain/<id>/.system_generated/logs/transcript_full.jsonl`. Input clearing never sends `Ctrl+K` (agy: approve subagent) or `Ctrl+D` (exit). Only one-time agy permission choices (`Yes, run command`, `No, cancel`, …) are offered as buttons; persistent "always allow/deny" options are never selected. These are implementation details of the native clients, not stable public APIs.
 
 Basic redaction is best-effort and is not a data-loss-prevention system. Anything visible in a forwarded conversation should be considered shared with Discord and the members who can access that channel.
 
@@ -342,7 +342,7 @@ When a stable, visible cursor is inside the main Claude composer, dialog keyword
 
 ### Answer terminal approvals from Discord
 
-For supported Claude/Codex numbered Yes/No permission dialogs, the bot posts the visible terminal context and **Yes** / **No** buttons in the connected channel. Longer context is attached as `terminal-approval.txt`. Review that context before choosing. Only the configured owner can click; the bot never chooses automatically or exposes an always-allow option as Yes.
+For supported Claude/Codex/agy numbered Yes/No permission dialogs, the bot posts the visible terminal context and **Yes** / **No** buttons in the connected channel. Longer context is attached as `terminal-approval.txt`. Review that context before choosing. Only the configured owner can click; the bot never chooses automatically or exposes an always-allow option as Yes.
 
 Cards expire after ten minutes or when the process, session, pane binding, or prompt changes. Selection is rechecked before navigation and before confirmation. Used cards cannot submit twice; cards from a previous relay process are invalid. A confirmation reports the key submission, not whether the approved command later succeeded. Normal messages remain blocked while a permission dialog is open; resend them separately after resolving it.
 

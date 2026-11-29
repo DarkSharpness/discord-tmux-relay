@@ -1,7 +1,7 @@
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 
-const labels={claude:'Claude',codex:'Codex'};
+const labels={claude:'Claude',codex:'Codex',agy:'Antigravity'};
 const unavailable=e=>[10015,50001,50013].includes(Number(e?.code));
 
 // Separate, bot-owned webhooks preserve each model's identity even when other

@@ -1,5 +1,5 @@
 """Read only native session metadata. Never run/resume a model or guess by recency."""
-import sys,json,pathlib,sqlite3,re
+import os,sys,json,pathlib,sqlite3,re
 
 def config_home(pid,key,default):
     for item in pathlib.Path('/proc',str(pid),'environ').read_bytes().split(b'\0'):
@@ -72,8 +72,32 @@ def pick_parked(parked,session,pane_title):
     mtime=lambda p:p.stat().st_mtime if p.exists() else -1
     return mtime(parked)>mtime(session)
 
+UUID=r'[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}'
+
+def agy_presence(pid):
+    # agy holds <home>/presence/<conversation>.lock open for the conversation the
+    # TUI shows; it moves on /clear and /resume, so it identifies the session
+    # without hooks, and its path gives the agy home directory.
+    found=set()
+    for entry in pathlib.Path('/proc',str(pid),'fd').iterdir():
+        try:target=os.readlink(entry)
+        except OSError:continue
+        m=re.fullmatch(r'(.+)/presence/('+UUID+r')\.lock',target)
+        if m:found.add((m.group(1),m.group(2).lower()))
+    return found
+
+def resolve_agy(t):
+    found=agy_presence(t['pid'])
+    if len(found)>1:raise ValueError('Multiple Antigravity conversations are open in this process. No input is being sent.')
+    if not found:return {'id':None,'log':None,'title':'New Antigravity conversation (waiting for first message)','agent':'agy','pending':True}
+    home,sid=next(iter(found))
+    log=pathlib.Path(home)/'brain'/sid/'.system_generated'/'logs'/'transcript_full.jsonl'
+    title=re.sub(r'\s+',' ',t.get('title') or '').strip()
+    return {'id':sid,'log':str(log),'title':title[:100] or 'Antigravity','agent':'agy'}
+
 def resolve(t):
     pid=t['pid']; cwd=t['cwd']
+    if t['agent']=='agy':return resolve_agy(t)
     if t['agent']=='claude':
         base=config_home(pid,'CLAUDE_CONFIG_DIR','.claude')
         data=json.loads((base/'sessions'/f'{pid}.json').read_text())

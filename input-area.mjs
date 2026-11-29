@@ -23,6 +23,20 @@ export function claudeInputContext(text){
 }
 export function findInputArea(text,agent){
  const lines=text.split('\n');
+ if(agent==='agy'){
+  // agy frames its composer with two full-width rules; transcript entries above
+  // it use shorter rules, so equal-length rules identify the live composer.
+  const rule=line=>/^─{6,}$/.test((line||'').trimEnd());
+  const boxes=[];
+  lines.forEach((line,index)=>{
+   if(!/^>(?:[\s\u00a0]|$)/.test(line)||!rule(lines[index-1]))return;
+   const end=lines.findIndex((l,i)=>i>index&&rule(l));
+   if(end<0||lines[end].trimEnd().length!==lines[index-1].trimEnd().length)return;
+   const body=[line.slice(1),...lines.slice(index+1,end)];
+   boxes.push({index,draft:body.join('\n').trim(),lineCount:body.length,framed:true});
+  });
+  return boxes.at(-1)||null;
+ }
  const marker=agent==='claude'?/^❯(?:[\s\u00a0]|$)/:/^›(?:[\s\u00a0]|$)/;
  const candidates=lines.map((line,index)=>({line,index})).filter(x=>marker.test(x.line));
  if(agent==='claude'){

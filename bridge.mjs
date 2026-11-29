@@ -163,7 +163,7 @@ client.on('interactionCreate',async i=>{
    await serial('connections',()=>serial(i.channelId,async()=>{
     const token=i.customId.split(':')[2],result=await picker.select(token,i.values?.[0],i.channelId,i.user.id),b=result.binding;
     if(!result.unchanged){await initBinding(b);notified.delete(b.channel);}
-    const content=`✅ ${result.unchanged?'This channel is already connected':'Terminal connected'}：**${b.location}**\nStart Claude or Codex in that pane, then mention this bot at the start of your message. Channel history is retained. Unsent messages are not replayed automatically.`;
+    const content=`✅ ${result.unchanged?'This channel is already connected':'Terminal connected'}：**${b.location}**\nStart Claude, Codex, or Antigravity (agy) in that pane, then mention this bot at the start of your message. Channel history is retained. Unsent messages are not replayed automatically.`;
     await i.editReply(connectionMessage(content));
     if(!result.unchanged){const channel=await client.channels.fetch(i.channelId);await channel.send(connectionMessage(content));}
    }));return;

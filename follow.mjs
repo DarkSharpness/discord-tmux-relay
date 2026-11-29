@@ -13,7 +13,7 @@ export async function discover(b){
  if(b.server&&!sameServer(b.server,server))throw Error('The tmux server was recreated. Pane IDs may have changed; use Connect terminal again.');
  const pane=b.pane||b.target.pane;
  const target=(await listTerminals()).find(p=>p.pane===pane);
- if(!target)throw Error('No supported foreground Claude/Codex process in this pane. The relay reconnects when one starts; messages are not queued.');
+ if(!target)throw Error('No supported foreground Claude/Codex/Antigravity process in this pane. The relay reconnects when one starts; messages are not queued.');
  await validateTarget(target);
  const session=await new Promise((resolve,reject)=>{
   const child=spawn('python3',[fileURLToPath(new URL('./current-session.py',import.meta.url))],{stdio:['pipe','pipe','pipe']});let out='';
@@ -26,7 +26,7 @@ export async function discover(b){
  return {target,...session,key:session.id?target.agent+':'+session.id:`pending:${target.pid}:${target.start}`};
 }
 
-export function timestamp(o){const t=Date.parse(o?.timestamp);return Number.isFinite(t)?t:null;}
+export function timestamp(o){const t=Date.parse(o?.timestamp??o?.created_at);return Number.isFinite(t)?t:null;}
 // Seek backwards to the first appended record in the handover interval, so a
 // fast first reply isn't dropped and old resumed history isn't imported.
 export async function offsetSince(path,since){

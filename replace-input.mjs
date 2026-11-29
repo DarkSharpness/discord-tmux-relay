@@ -1,11 +1,11 @@
 import {findInputArea} from './input-area.mjs';
 
 export function isInputPlaceholder(text){
- return /^(?:Ask Codex to do anything|Type a message|Try "[^"\n]+")$/.test(text.trim());
+ return /^(?:Ask Codex to do anything|Type a message|Try "[^"\n]+"|(?:Auto|Plan|Accept-edits) mode: [^\n]+ \(shift\+tab to cycle\))$/.test(text.trim());
 }
 
 // Use editing keys only. Escape/Ctrl+C could interrupt the agent, and Ctrl+D
-// could exit it. A bounded loop clears both sides of an arbitrary cursor and
+// could exit it (also in agy). A bounded loop clears both sides of an arbitrary cursor and
 // crosses logical newlines without submitting the old draft.
 export async function prepareInputReplacement({agent,readScreen,checkScreen,validate,guard,sendKeys,pause,maxPasses=64,settleReads=8,observe=null,isSuggestion=()=>false}){
  let unchanged=0,last=null;
@@ -19,12 +19,17 @@ export async function prepareInputReplacement({agent,readScreen,checkScreen,vali
   if(reason)throw Error(reason);
   const before=findInputArea(view,agent);
   if(agent==='claude'&&!before?.framed)throw Error('Cannot identify the Claude composer boundaries. No draft was replaced.');
+  if(agent==='agy'&&!before)throw Error('Cannot identify the Antigravity composer boundaries. No draft was replaced.');
+  if(agent==='agy'&&before.lineCount===1&&!before.draft)return;
   // A visibly blank, bounded composer needs no editing. Placeholder-shaped
   // text still goes through normalization because it may be a real draft.
   if(agent==='claude'&&(before.lineCount===1&&!before.draft||isSuggestion(view)))return;
   // Normalize even a placeholder-looking draft once: actual user text can
   // equal a placeholder, so text matching alone must never bypass deletion.
-  await validate();await guard();await sendKeys(['C-a','C-k','C-u']);
+  // agy binds C-k to "approve subagent fast", and its BSpace stops at the
+  // start of the buffer: move to the last line (Down there is a no-op) and
+  // delete one line per pass, bottom-up.
+  await validate();await guard();await sendKeys(agent==='agy'?[...Array(Math.min(before.lineCount,32)).fill('Down'),'C-e','C-u','BSpace']:['C-a','C-k','C-u']);
   let input=before,lastView=view;
   // Give a loaded terminal time to repaint before sending more editing keys.
   // Session and modal checks stay active throughout this wait.

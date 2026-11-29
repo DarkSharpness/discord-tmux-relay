@@ -31,7 +31,7 @@ export class ConnectionPicker{
   if(page>0)buttons.push({type:2,style:2,custom_id:`relay:page:${token}:${page-1}`,label:'Previous'});
   if(page<pages-1)buttons.push({type:2,style:2,custom_id:`relay:page:${token}:${page+1}`,label:'Next'});
   buttons.push({type:2,style:2,custom_id:'relay:connect',label:'Refresh panes'});components.push({type:1,components:buttons});
-  return {content:`**Connect terminal**\nThis channel follows the selected pane. Existing channel history is retained; a new binding forwards messages from now on.\n${options.length?`Page ${page+1}/${pages}; ${m.panes.length} panes.`:'No panes available. Start tmux on the server first.'}\nYou can select a pane marked waiting for model, then start Claude or Codex there.`,components,allowedMentions:{parse:[]}};
+  return {content:`**Connect terminal**\nThis channel follows the selected pane. Existing channel history is retained; a new binding forwards messages from now on.\n${options.length?`Page ${page+1}/${pages}; ${m.panes.length} panes.`:'No panes available. Start tmux on the server first.'}\nYou can select a pane marked waiting for model, then start Claude, Codex, or Antigravity (agy) there.`,components,allowedMentions:{parse:[]}};
  }
  async disconnect(channel){
   const bindings=this.cfg.bindings.filter(binding=>binding.channel!==channel);

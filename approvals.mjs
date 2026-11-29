@@ -14,30 +14,39 @@ export function parseQuestion(text,agent){
  if(findInputArea(text,'claude')?.framed)return null;
  return {kind:'question',text:lines.join('\n'),fingerprint:digest(lines.join('\n'))};
 }
+// agy 1.5.20 permission dialogs. Only the one-time labels are listed; every
+// persistent choice starts with "Yes, and always" / "No, and always deny".
+const agyQuestion=/^\s*(?:Run this command\?|Accept this file edit\?|Allow (?:calling this tool|access to this (?:URL|file)|creation of this file|sandbox bypass for command execution|remote debugging|administrator elevation)\?)\s*$/;
+const agyYes=/^Yes(?:, (?:run command|accept this change|allow (?:tool call|access|creation)|grant permission|proceed|elevate))?$/;
+const agyNo=/^No(?:, (?:cancel|reject this change|deny(?: tool call| access| creation| permission)?))?$/;
 export function parseApproval(text,agent){
- if(!['claude','codex'].includes(agent))return null;
+ if(!['claude','codex','agy'].includes(agent))return null;
+ const agy=agent==='agy';
  const lines=text.trimEnd().split('\n');
- const questions=lines.map((line,index)=>/^\s*(?:Do you want to proceed\?|Would you like to run the following command\?)\s*$/.test(line)?index:-1).filter(i=>i>=0);
+ const questions=lines.map((line,index)=>(agy?agyQuestion:/^\s*(?:Do you want to proceed\?|Would you like to run the following command\?)\s*$/).test(line)?index:-1).filter(i=>i>=0);
  if(questions.length!==1)return null;
  const question=questions[0],options=[];let footer=-1;
  for(let row=question+1;row<lines.length;row++){
   const line=lines[row];if(!line.trim())continue;
-  const m=line.match(/^\s*([❯›])?\s*([1-9])\.\s+(.+?)\s*$/);
+  const m=line.match(agy?/^\s*(>)?\s*([1-9])\.\s+(.+?)\s*$/:/^\s*([❯›])?\s*([1-9])\.\s+(.+?)\s*$/);
   if(m){options.push({number:Number(m[2]),label:m[3],selected:!!m[1],row});continue;}
   if(/^(?:\s*)(?:Esc to cancel|Press enter to confirm|Enter to confirm)(?:\s|\.|$)/i.test(line)){footer=row;break;}
+  // agy prints one key-hint line ("↑/↓ Navigate · tab Amend · …") between the options and its footer.
+  if(agy&&options.length&&/^\s*↑\/↓ Navigate(?:\s|$)/.test(line))continue;
   return null;
  }
- if(footer<0||options.length<2||options.length>4||options.filter(o=>o.selected).length!==1)return null;
+ if(footer<0||options.length<2||options.length>(agy?6:4)||options.filter(o=>o.selected).length!==1)return null;
  if(options.some((o,i)=>o.number!==i+1))return null;
  // Never expose an "always allow" or permission-mode-changing choice as Yes.
- const yes=options.findIndex(o=>/^(?:Yes|Yes, proceed)(?:\s*\(y\))?$/i.test(o.label));
- const no=options.findIndex(o=>/^(?:No|No, and tell (?:Claude|Codex) what to do differently)(?:\s*\(esc\))?$/i.test(o.label));
+ const yes=options.findIndex(o=>agy?agyYes.test(o.label):/^(?:Yes|Yes, proceed)(?:\s*\(y\))?$/i.test(o.label));
+ const no=options.findIndex(o=>agy?agyNo.test(o.label):/^(?:No|No, and tell (?:Claude|Codex) what to do differently)(?:\s*\(esc\))?$/i.test(o.label));
+ if(agy&&(options.filter(o=>agyYes.test(o.label)).length!==1||options.filter(o=>agyNo.test(o.label)).length!==1))return null;
  if(yes<0||no<0)return null;
  const composer=findInputArea(text,agent);
  if(composer&&composer.index>question&&!options.some(o=>o.row===composer.index))return null; // Quoted dialog above a live composer.
  if(lines.slice(footer+1).some(l=>l.trim()))return null; // Not the active bottom dialog.
  // The card includes all visible context, not just a generic approval question.
- const normalized=lines.map((line,row)=>options.some(o=>o.row===row)?line.replace(/^\s*[❯›]?\s*/, ''):line.trimEnd()).join('\n');
+ const normalized=lines.map((line,row)=>options.some(o=>o.row===row)?line.replace(/^\s*[❯›>]?\s*/, ''):line.trimEnd()).join('\n');
  return {agent,text:lines.join('\n'),fingerprint:digest(normalized),options,yes,no,selected:options.findIndex(o=>o.selected)};
 }
 

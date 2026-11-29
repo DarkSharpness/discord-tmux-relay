@@ -27,7 +27,7 @@ export async function listTerminals(){
   const [pane,root,location,...title]=line.split('\t');let front=[Number(root)],found;
   for(let depth=0;depth<6&&front.length&&!found;depth++){
    const candidates=procs.filter(p=>front.includes(p.pid));
-   for(const p of candidates.filter(p=>['claude','codex'].includes(p.name))){const i=await processIdentity(p.pid).catch(()=>null);if(i&&i.group===i.foreground){found=p;break;}}
+   for(const p of candidates.filter(p=>['claude','codex','agy'].includes(p.name))){const i=await processIdentity(p.pid).catch(()=>null);if(i&&i.group===i.foreground){found=p;break;}}
    front=procs.filter(p=>front.includes(p.ppid)).map(p=>p.pid);
   }
   if(!found)continue;

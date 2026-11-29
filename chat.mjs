@@ -1,5 +1,17 @@
 import {redact} from './terminal.mjs';
 export function chatMessage(o,agent){
+ if(agent==='agy'){
+  // transcript_full.jsonl: one record per finished step; only typed user input and model text are chat.
+  if(o.status!=='DONE'||typeof o.content!=='string')return null;
+  const id=Number.isInteger(o.step_index)?'step:'+o.step_index:null;if(!id)return null;
+  if(o.source==='USER_EXPLICIT'&&o.type==='USER_INPUT'){
+   const m=o.content.match(/<USER_REQUEST>\n?([\s\S]*?)\n?<\/USER_REQUEST>/);
+   const text=(m?m[1]:'').trim();
+   return text?{role:'user',text:redact(text),id}:null;
+  }
+  if(o.source==='MODEL'&&o.type==='PLANNER_RESPONSE'){const text=o.content.trim();return text?{role:'assistant',text:redact(text),id}:null;}
+  return null;
+ }
  if(agent==='claude'){
   if(!['user','assistant'].includes(o.type)||o.isMeta||o.isSidechain||o.isCompactSummary||o.isVisibleInTranscriptOnly)return null;
   const c=o.message?.content;let text=typeof c==='string'?c:Array.isArray(c)?c.filter(x=>x.type==='text').map(x=>x.text).join('\n'):'';
