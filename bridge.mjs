@@ -8,6 +8,7 @@ import {sendText,validateTarget,redact,screen,tmux,inputScreen,inputBlockReason,
 import {chatMessage,chunks} from './chat.mjs';
 import {discover,adopt,timestamp} from './follow.mjs';
 import {ConnectionPicker,connectControls,initialState,atomicJson} from './connections.mjs';
+import {plainFileLinks} from './format.mjs';
 import {discordPayloads} from './math.mjs';
 import {groupReply} from './reply-groups.mjs';
 import {ModelAvatars} from './model-avatars.mjs';
@@ -223,7 +224,7 @@ async function poll(b, makePeerReply=null){
        }
        if(renderText)await post(channel,renderText,replyNumber,b.target.agent,'Reply preview');
       }
-      else await post(channel,(m.role==='user'?'**You (terminal)**\n':'')+m.text,replyNumber,m.role==='assistant'?b.target.agent:undefined);
+      else await post(channel,(m.role==='user'?'**You (terminal)**\n':'')+plainFileLinks(m.text,{cwd:b.target.cwd}),replyNumber,m.role==='assistant'?b.target.agent:undefined);
       delivered++;
       if(replyNumber)delete s.pendingReply;
      }

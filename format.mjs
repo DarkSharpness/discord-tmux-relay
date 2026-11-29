@@ -98,3 +98,25 @@ export function tableParts(text){
 export function discordMessages(text,limit=1800){
  return tableParts(text).flatMap(p=>p.text!==undefined?chunks(p.text,limit):tableMessages(p.headers,p.rows,limit));
 }
+
+// Discord links only http(s); agents such as agy write [name](file:///abs/path#L1-L9).
+// Show the location as inline code, relative to the agent's cwd when inside it.
+// Fenced blocks and inline code are left verbatim.
+export function plainFileLinks(text,{cwd=''}={}){
+ const base=cwd.replace(/\/+$/,'');
+ const show=url=>{
+  const [raw,frag='']=url.slice('file://'.length).split('#');
+  let path;try{path=decodeURIComponent(raw);}catch{path=raw;}
+  if(base&&path.startsWith(base+'/'))path=path.slice(base.length+1);
+  const lines=frag.match(/^L(\d+)(?:-L?(\d+))?$/);
+  return path+(lines?':'+lines[1]+(lines[2]?'-'+lines[2]:''):'');
+ };
+ // One left-to-right scan: whichever starts first wins, so `[a](file:...)` stays code
+ // while [`a`](file:...) is still a link.
+ const token=/\[((?:`[^`\n]*`|[^\]\n])*)\]\((file:\/\/\/[^)\s]*)\)|`[^`\n]*`/g;
+ return text.split(/(```[\s\S]*?(?:```|$))/).map((part,i)=>i%2?part:part.replace(token,(match,label,url)=>{
+  if(url===undefined)return match;
+  const location=show(url),name=label.replace(/^`|`$/g,'').trim(),file=location.replace(/:\d+(?:-\d+)?$/,'');
+  return !name||file===name||file.endsWith('/'+name)?'`'+location+'`':name+' (`'+location+'`)';
+ })).join('');
+}

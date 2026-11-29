@@ -5,9 +5,11 @@ import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {chatMessage,chunks} from './chat.mjs';
 import {timestamp} from './follow.mjs';
+import {plainFileLinks} from './format.mjs';
 const source=await readFile(new URL('./bridge.mjs',import.meta.url),'utf8');
 const code=source.slice(source.indexOf('async function poll('),source.indexOf('let polling=false'));
-const build=new Function('state','validateTarget','stat','open','chatMessage','hash','client','post','save','timestamp',code+';return poll;');
+const factory=new Function('state','validateTarget','stat','open','chatMessage','hash','client','post','save','timestamp','plainFileLinks',code+';return poll;');
+const build=(...args)=>factory(...args,plainFileLinks);
 const hash=s=>createHash('sha256').update(typeof s==='string'?s.trim():s).digest('hex');
 const dir=await mkdtemp(join(tmpdir(),'relay-output-test-')),file=join(dir,'log.jsonl');
 try{

@@ -11,7 +11,7 @@
     "init": "node init.mjs",
     "start": "node bridge.mjs",
     "install-service": "node install-service.mjs",
-    "test": "python3 verify-codex.py && python3 verify-claude-session.py && python3 verify-agy.py && node verify-agy.mjs && node verify-multi-guild.mjs && node verify-connections.mjs && node verify-poll.mjs && node verify-render.mjs && node verify-setup.mjs && node verify-input.mjs && node verify-replace.mjs && node verify-reply-groups.mjs && node verify-table-images.mjs && node verify-model-avatars.mjs && node verify-storage.mjs && node verify-input-diagnostics.mjs && node verify-rendered-input.mjs && node verify-approvals.mjs",
+    "test": "python3 verify-codex.py && python3 verify-claude-session.py && python3 verify-agy.py && node verify-agy.mjs && node verify-multi-guild.mjs && node verify-connections.mjs && node verify-poll.mjs && node verify-render.mjs && node verify-file-links.mjs && node verify-setup.mjs && node verify-input.mjs && node verify-replace.mjs && node verify-reply-groups.mjs && node verify-table-images.mjs && node verify-model-avatars.mjs && node verify-storage.mjs && node verify-input-diagnostics.mjs && node verify-rendered-input.mjs && node verify-approvals.mjs",
     "test:tmux-approvals": "node verify-approvals-tmux.mjs"
   },
   "dependencies": {
