@@ -1,4 +1,6 @@
 import { tableParts } from './format.mjs';
+import { findInputArea } from './input-area.mjs';
+import { isInputPlaceholder } from './replace-input.mjs';
 
 const discordId = /^\d{17,20}$/;
 const address = /^<@!?(\d{17,20})>(?:[ \t]+|\r?\n)([\s\S]+)$/;
@@ -107,14 +109,15 @@ export async function directPeerReply(text, channel, ownId, nonce) {
 }
 
 export function peerTerminal(current) {
-  if (current?.target?.agent !== 'claude' || !current.id || !current.log)
-    throw Error('Connect this channel to a running Claude Code conversation first.');
+  if (!['claude', 'agy'].includes(current?.target?.agent) || !current.id || !current.log)
+    throw Error('Connect this channel to a running Claude Code or Antigravity conversation first.');
   return JSON.stringify([current.key, current.log, current.target.pane, current.target.pid, current.target.start]);
 }
 
 // A linked bot cannot replace a person's draft or press Enter after focus changes.
 export async function sendPeerInput({ current, text, guard, inputScreen, inputBlockReason, pasteLiteral }) {
   const target = current.target;
+  if (target.agent === 'agy') return sendAgyPeerInput({ target, text, guard, inputScreen, inputBlockReason, pasteLiteral });
   const normalized = text.replace(/\s+/g, '');
   const read = async phase => {
     await guard();
@@ -148,6 +151,32 @@ export async function sendPeerInput({ current, text, guard, inputScreen, inputBl
     });
     if (!complete(await read('after expanding the folded paste')))
       throw Error('The Claude folded draft did not expand to the complete Discord message.');
+  };
+  await pasteLiteral(target.pane, text, beforeSubmit, beforePaste);
+}
+
+// agy 1.5.20: Enter while busy queues or interrupts depending on a user setting, so refuse
+// while its footer reads "esc to cancel". A long paste folds to "[Pasted text #N <code points> chars]".
+async function sendAgyPeerInput({ target, text, guard, inputScreen, inputBlockReason, pasteLiteral }) {
+  const read = async phase => {
+    await guard();
+    const view = await inputScreen(target), input = findInputArea(view.text, 'agy');
+    if (!input) throw Error(`The Antigravity composer is not visible ${phase}.`);
+    const footer = view.text.split('\n')[input.index + input.lineCount + 1] ?? '';
+    if (/^\s*esc to cancel\b/i.test(footer)) throw Error(`Antigravity is busy ${phase}.`);
+    if (inputBlockReason(view.text, 'agy', { allowDraft: true }))
+      throw Error(`A terminal prompt blocked the Antigravity composer ${phase}.`);
+    return input;
+  };
+  const folded = `[Pasted text #`, size = ` ${[...text].length} chars]`;
+  const matches = draft => draft.replace(/\s+/g, '') === text.replace(/\s+/g, '') ||
+    (draft.startsWith(folded) && draft.endsWith(size) && /^\[Pasted text #\d+ \d+ chars\]$/.test(draft));
+  const beforePaste = async () => {
+    const draft = (await read('before pasting')).draft.trim();
+    if (draft && !isInputPlaceholder(draft)) throw Error('The Antigravity composer already contains a draft.');
+  };
+  const beforeSubmit = async () => {
+    if (!matches((await read('after pasting')).draft.trim())) throw Error('The pasted draft does not match the Discord message.');
   };
   await pasteLiteral(target.pane, text, beforeSubmit, beforePaste);
 }

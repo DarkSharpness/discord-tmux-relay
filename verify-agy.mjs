@@ -5,6 +5,7 @@ import {findInputArea} from './input-area.mjs';
 import {prepareInputReplacement,isInputPlaceholder} from './replace-input.mjs';
 import {inputBlockReason} from './terminal.mjs';
 import {parseApproval} from './approvals.mjs';
+import {peerTerminal,sendPeerInput} from './peer-relay.mjs';
 
 // Screens are trimmed from agy 1.5.20 captures: transcript entries use short rules,
 // the live composer sits between two full-width rules.
@@ -77,4 +78,23 @@ assert.equal(parseApproval(dialog.replace('4. No, cancel','4. No, and always den
 assert.equal(parseApproval(dialog+'> quoted later text\n','agy'),null,'not the bottom dialog');
 const edit=dialog.replace('Run this command?','Accept this file edit?').replace('Yes, run command','Yes, accept this change').replace('No, cancel','No, reject this change');
 assert.ok(parseApproval(edit,'agy'));
-console.log('PASS: Antigravity (agy) transcript steps, framed composer, placeholders, bottom-up clearing without C-k/C-d, one-time approval cards.');
+// 5. Peer (bot) input: refuse while busy or over a human draft; accept the folded
+// "[Pasted text #N <code points> chars]" form only with the exact size.
+assert.ok(peerTerminal({target:{agent:'agy',pane:'%1',pid:1,start:'1'},id:'a',log:'l',key:'agy:a'}));
+assert.throws(()=>peerTerminal({target:{agent:'codex'},id:'a',log:'l',key:'k'}));
+async function peer({draft='',footer='? for shortcuts',fold=null}){
+ let current=draft,pastes=0,entered=false;
+ const screen=()=>`${history}${wide}\n> ${current}\n${wide}\n${footer}\n`;
+ const text='Discord bot <@1> sent you a chat message. Message: "中文 😀 hello"';
+ await sendPeerInput({current:{target:{agent:'agy',pane:'%1'}},text,guard:async()=>{},inputScreen:async()=>({text:screen()}),inputBlockReason,
+  pasteLiteral:async(_pane,t,beforeSubmit,beforePaste)=>{await beforePaste();pastes++;current=fold??t;await beforeSubmit();entered=true;}});
+ return {pastes,entered,text};
+}
+assert.deepEqual(await peer({}).then(r=>[r.pastes,r.entered]),[1,true]);
+assert.ok((await peer({draft:'Auto mode: edits & safe commands auto-approved (shift+tab to cycle)'})).entered,'mode hint is not a draft');
+const size=[...'Discord bot <@1> sent you a chat message. Message: "中文 😀 hello"'].length;
+assert.ok((await peer({fold:`[Pasted text #3 ${size} chars]`})).entered,'folded paste with the exact code-point count');
+await assert.rejects(peer({fold:`[Pasted text #3 ${size+1} chars]`}),/does not match/);
+await assert.rejects(peer({draft:'human draft'}),/already contains a draft/);
+await assert.rejects(peer({footer:'esc to cancel'}),/busy/);
+console.log('PASS: Antigravity (agy) transcript steps, framed composer, placeholders, bottom-up clearing without C-k/C-d, one-time approval cards, peer input guards.');

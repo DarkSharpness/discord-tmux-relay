@@ -205,6 +205,8 @@ With both relays updated, long replies and replies containing tables travel as a
 
 When Claude folds an inline bot message into a paste placeholder, the relay repeats the same paste once to expand it and checks the visible draft before submitting.
 
+An Antigravity CLI (`agy`) pane can receive peer messages too. The relay refuses while agy is busy (its footer reads `esc to cancel`) or while the composer holds a draft, and accepts agy's folded `[Pasted text #N <count> chars]` draft only when the count equals the message's code points.
+
 - A new binding starts forwarding from the time it is connected. It does not import the entire old native conversation.
 - Existing Discord messages remain when you switch the connection. That channel can therefore contain several native sessions over time.
 - The relay follows new visible user/assistant messages, not every terminal screen update, reasoning event, tool call, or internal agent notification.
