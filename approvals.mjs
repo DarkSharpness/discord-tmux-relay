@@ -72,7 +72,7 @@ export class ApprovalRelay{
   this.pending.set(binding.channel,record);
  }
  async choose({channel,owner,guild,messageId,token,choice,answer}){
-  if(owner!==this.cfg.owner||guild!==this.cfg.guild)throw Error(this.label('Only the configured owner can approve.','只有配置的本人账号可以操作。'));
+  if(owner!==this.cfg.owner||!this.cfg.allowAll&&guild!==this.cfg.guild)throw Error(this.label('Only the configured owner can approve.','只有配置的本人账号可以操作。'));
   const record=this.pending.get(channel),binding=this.cfg.bindings.find(b=>b.channel===channel);
   const isQuestion=record?.prompt.kind==='question';
   if(!binding||!record||record.token!==token||record.messageId!==messageId||record.spent||record.expires<=this.now()||!(isQuestion?choice==='reply':['yes','no'].includes(choice)))throw Error(this.label('This card expired or was already used.','卡片已失效或已经处理。'));
@@ -119,12 +119,12 @@ export function attachApprovals({client,cfg,serial,discover,read,keys,replyText,
   try{for(const b of cfg.bindings)await serial(b.channel,async()=>{if(!stopped&&cfg.bindings.includes(b))await relay.poll(b);}).catch(()=>{});}
   finally{polling=false;}
  };
- client.once('ready',()=>{timer=setInterval(()=>tick(),3000);});
+ client.once('clientReady',()=>{timer=setInterval(()=>tick(),3000);});
  client.on('interactionCreate',async i=>{
   const questionButton=i.isButton?.()&&i.customId.startsWith('relay-question:');
   const modal=i.isModalSubmit?.()&&i.customId.startsWith('relay-answer:');
   if(stopped||!(questionButton||modal||i.isButton?.()&&i.customId.startsWith('relay-approval:')))return;
-  if(i.user?.id!==cfg.owner||i.guildId!==cfg.guild){await i.reply({content:relay.label('Only the configured owner can approve.','只有配置的本人账号可以操作。'),ephemeral:true}).catch(()=>{});return;}
+  if(!i.guildId||i.user?.id!==cfg.owner||!cfg.allowAll&&i.guildId!==cfg.guild){await i.reply({content:relay.label('Only the configured owner can approve.','只有配置的本人账号可以操作。'),ephemeral:true}).catch(()=>{});return;}
   try{
    const [,token,action]=i.customId.split(':');
    if(questionButton){

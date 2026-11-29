@@ -31,6 +31,9 @@ for(const choice of ['yes','no']){
 for(const mutate of [f=>f.setPid(12),f=>f.setSession('claude:new'),f=>f.setText(dialog(0,'different command')),f=>f.setText('normal composer'),f=>f.cfg.bindings[0].revision='new',f=>f.setTime(600001)]){
  const f=fixture();await f.relay.poll(f.cfg.bindings[0]);const args=f.args();mutate(f);await assert.rejects(()=>f.relay.choose(args));assert.equal(f.keys.length,0);
 }
+{ // allowAll widens servers, but approvals stay owner-only.
+ const f=fixture();f.cfg.allowAll=true;await f.relay.poll(f.cfg.bindings[0]);await assert.rejects(()=>f.relay.choose({...f.args(),owner:'intruder'}));assert.equal(f.keys.length,0);
+}
 for(const override of [{owner:'intruder'},{guild:'other'},{channel:'other'},{messageId:'other'},{choice:'always'},{token:'bad'}]){
  const f=fixture();await f.relay.poll(f.cfg.bindings[0]);await assert.rejects(()=>f.relay.choose({...f.args(),...override}));assert.equal(f.keys.length,0);
 }

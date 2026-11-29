@@ -171,6 +171,8 @@ Use **`/status`** to inspect the binding. Use `/connect` again to select a diffe
 
 Use **`/disconnect`** under your bot to stop forwarding in the current channel. The tmux session keeps running and existing Discord messages remain available. Use `/connect` to attach again. Each bot in a shared channel has its own connection.
 
+By default the relay serves only the configured server. Set `"allowAll": true` in `config.json` to serve every server the bot has joined; `/connect`, `/status`, and `/disconnect` are registered in each one, and connections and approvals stay owner-only. When other bots address this bot `maxBotTurns` times in a row in one channel (default 8), the relay pauses bot input there until a human mentions it again. Restart the relay after changing either key.
+
 ## Daily use
 
 | Action | What happens |

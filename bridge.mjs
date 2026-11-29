@@ -62,10 +62,23 @@ async function refresh(b){
  if(changed){await save();const channel=await client.channels.fetch(b.channel);await post(channel,`↪️ Following ${current.target.agent}：**${current.title}**${current.id?`（…${current.id.slice(-8)}）`:''}\nNew messages will remain in this channel. Previous session history is not imported.`);}
  return current;
 }
+// allowAll: serve every server the bot has joined, not only cfg.guild.
+const inGuild=id=>cfg.allowAll?Boolean(id):id===cfg.guild;
+// Two relays can address each other indefinitely; stop after maxBotTurns
+// consecutive bot messages addressed to this bot until a human addresses it.
+const botStreaks=new Map();
+function botTurnAllowed(message){
+ const limit=Number.isInteger(cfg.maxBotTurns)&&cfg.maxBotTurns>0?cfg.maxBotTurns:8;
+ const streak=(botStreaks.get(message.channelId)||0)+1;botStreaks.set(message.channelId,streak);
+ if(streak<=limit)return true;
+ if(streak===limit+1)message.channel.send({content:`⏸️ Paused bot-to-bot relay after ${limit} consecutive bot turns. Mention <@${client.user.id}> from a human account to continue.`,allowedMentions:{parse:[]}}).catch(()=>{});
+ return false;
+}
 async function handleMessage(message){
  if(stopping)return;
- if(message.guildId!==cfg.guild)return;
+ if(!inGuild(message.guildId))return;
  if(message.author.bot){
+  if(message.author.id!==client.user.id&&message.mentions?.users?.has(client.user.id)&&!botTurnAllowed(message))return;
   await serial(message.channelId,()=>handlePeerMessage(message));
   return;
  }
@@ -74,6 +87,7 @@ async function handleMessage(message){
   const b=cfg.bindings.find(x=>x.channel===message.channelId);
   const text=addressedText(message,client.user.id);
   if(text===null)return;
+  botStreaks.delete(message.channelId);
   if(['Connect terminal','Change terminal','Connect pane','/connect'].includes(text)){
    if(!manages)return;
    try{await message.channel.send(await picker.create(message.channelId,message.author.id));}catch(e){await message.channel.send(connectionMessage(redact(e.message)));}return;
@@ -141,7 +155,7 @@ async function handlePeerMessage(incoming){
 client.on('messageCreate',m=>handleMessage(m).catch(e=>console.error('message:',redact(e.message))));
 client.on('interactionCreate',async i=>{
  if(stopping)return;
- if(i.user?.id!==cfg.owner||i.guildId!==cfg.guild)return;
+ if(i.user?.id!==cfg.owner||!inGuild(i.guildId))return;
  if(!i.isChatInputCommand()&&!i.customId?.startsWith('project-menu:')&&!i.customId?.startsWith('relay:'))return;
  try{
   if(i.customId?.startsWith('relay:choose:')){
@@ -250,7 +264,9 @@ client.once('clientReady',async()=>{
  for(const b of cfg.bindings)await initBinding(b);
  const rest=new REST({version:'10'}).setToken(token),commands=[{name:'status',description:'Show the connected tmux pane and last identified conversation'},{name:'connect',description:'Connect this channel to a tmux pane or reconnect after a server restart'}];
  commands.push({name:'disconnect',description:'Disconnect this channel from its tmux pane'});
- await rest.put(Routes.applicationGuildCommands(client.user.id,cfg.guild),{body:commands});
+ const register=gid=>rest.put(Routes.applicationGuildCommands(client.user.id,gid),{body:commands});
+ for(const gid of cfg.allowAll?new Set([cfg.guild,...client.guilds.cache.keys()]):[cfg.guild])await register(gid).catch(e=>console.warn('commands:',gid,redact(e.message)));
+ client.on('guildCreate',g=>{if(cfg.allowAll&&!stopping)register(g.id).catch(e=>console.warn('commands:',g.id,redact(e.message)));});
  console.log('ready: follows tmux pane across process/session changes; no model launch or resume');setInterval(()=>tick(),2000);await tick();
 });
 for(const signal of ['SIGTERM','SIGINT'])process.on(signal,async()=>{if(stopping)return;stopping=true;approvals.stop();while(polling)await new Promise(r=>setTimeout(r,25));await Promise.allSettled([...queues.values()]);try{await save();}catch(e){console.error('shutdown-save:',redact(e.message));}await client.destroy();process.exit(0);});
