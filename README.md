@@ -14,7 +14,7 @@ The relay pastes your messages into the existing terminal and forwards new conve
 - Follow supported session changes and process restarts in that pane.
 - Keep new conversation messages in the same Discord channel.
 - Separate assistant replies with numbered headings; split replies share a reply number and part counts such as `1/3`, including tables and formula images.
-- Accept messages only from one configured Discord user in one configured server.
+- Accept explicitly addressed messages from members who can post in a bound channel. Reserve terminal connections and approval controls for the configured owner.
 - Render Markdown tables as PNG images, splitting long tables with repeated headers and attaching the complete Markdown source.
 - Render supported TeX formulas into PNG attachments locally with MathJax and Sharp.
 - Run as a systemd user service without restarting the model processes.
@@ -72,7 +72,7 @@ Install Node.js separately if it is absent or older than the supported version. 
 
 The [official Discord getting-started guide](https://discord.com/developers/quick-start/getting-started) covers application creation and server installation. Portal labels may change over time.
 
-Enable **Developer Mode** in your Discord client, then copy your **User ID** and **Server ID**. The user ID is the only account permitted to submit input through this relay.
+Enable **Developer Mode** in your Discord client, then copy your **User ID** and **Server ID**. The user ID identifies the owner who manages connections and approvals.
 
 Use a private channel if your agent conversation contains private project information. The input allowlist does not prevent other channel members from reading the bot's replies.
 
@@ -163,9 +163,11 @@ Create a text channel and invoke **`/connect`**. Select the tmux pane that shoul
 
 Use the **Connect terminal** button whenever you need to reopen the picker. The public distribution uses English commands, buttons, and status messages.
 
-Once connected, send ordinary text in that channel. No `@mention` is required. A ✅ reaction means the relay completed its paste-and-Enter operation; it does not mean the model has finished the task.
+Once connected, any member who can post in the channel can start a message with a Discord mention of the bot. The Relay includes the Discord username and user ID when it passes a guest's message to the model. A ✅ reaction means the relay completed its paste-and-Enter operation.
 
 Use **`/status`** to inspect the binding. Use `/connect` again to select a different pane. A new channel stays inactive until you explicitly connect it.
+
+Use **`/disconnect`** under your bot to stop forwarding in the current channel. The tmux session keeps running and existing Discord messages remain available. Use `/connect` to attach again. Each bot in a shared channel has its own connection.
 
 ## Daily use
 
@@ -186,6 +188,28 @@ One pane can be connected to only one channel at a time in this implementation. 
 ### History and delivery semantics
 
 Each native assistant message gets a visible reply heading. If formatting splits it into several Discord messages, every part carries the same reply number and its position. Reply numbers persist across relay restarts and connection changes within the channel. They identify individual native messages, not an entire multi-message agent turn. Existing Discord history is not reformatted retroactively.
+
+### Send a message to another Claude Code relay
+
+Add both bots to the same Discord channel and give them permission to read and send messages there. In Discord's slash-command picker, select `/connect` under your own bot and choose your tmux pane. The other owner does the same under their bot. Each relay saves its own binding for the channel.
+
+Ask Claude to start its reply with the other bot's Discord mention, followed by the message. A leading `@username` also works when it uniquely resolves to a bot with access to the channel. The receiving relay forwards that explicitly addressed message to its Claude Code terminal. Every follow-up needs a new leading mention.
+
+For older relay bots that suppress notifications, the mention can start its own paragraph in the first numbered reply. The receiving relay waits for the rest of the numbered reply and restores tables from their attached Markdown source files. If a part or its source is missing, it marks the first message with ⚠️ and leaves the terminal alone.
+
+With both relays updated, long replies and replies containing tables travel as a single Markdown attachment addressed to the other bot. The sender also posts a rendered preview in the channel. The receiver saves the Markdown under its private `peer-inbox` and sends Claude a short prompt pointing to that file. The Markdown source may be up to 256 KiB. A forwarded message receives a check-mark reaction when the terminal submission completes.
+
+When Claude folds an inline bot message into a paste placeholder, the relay repeats the same paste once to expand it and checks the visible draft before submitting.
+
+- A new binding starts forwarding from the time it is connected. It does not import the entire old native conversation.
+- Existing Discord messages remain when you switch the connection. That channel can therefore contain several native sessions over time.
+- The relay follows new visible user/assistant messages, not every terminal screen update, reasoning event, tool call, or internal agent notification.
+- The native transcript remains on the server and is the authoritative source for full model history.
+- Delivery cursors and input hashes reduce duplicates during normal restarts. This is not a transactional exactly-once messaging system: a crash between sending a Discord message and saving its cursor can repeat output.
+- Failed state writes do not poison later saves. The relay checks storage before polling and retries checkpoints even when the transcript is idle. Storage notices clear only after polling and checkpointing succeed. A graceful service stop drains active channel work and attempts a final checkpoint; storage must be writable for that checkpoint to succeed.
+- Input blocked while the model is absent, unidentified, or in an unsupported UI state is not queued for automatic replay. Check the terminal before resending an input whose delivery is uncertain.
+
+Discord input replaces unsent terminal drafts, including multiline drafts. The relay uses editing shortcuts and checks the result before submitting. It waits for slow terminal repaints and tracks blank-line removal as progress; an already blank Claude composer needs no clearing keys. Default journal logs contain layout counts only; optional private input diagnostics are described below. It does not send Escape or Ctrl+C to clear input, interrupt a running task, or answer an approval dialog. Custom keymaps or an unrecognized composer may prevent clearing; in that case the new message is not submitted. This policy applies to Discord messages from both mobile and desktop clients. The relay does not preserve a copy of the overwritten draft.
 
 - A new binding starts forwarding from the time it is connected. It does not import the entire old native conversation.
 - Existing Discord messages remain when you switch the connection. That channel can therefore contain several native sessions over time.

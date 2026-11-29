@@ -33,6 +33,18 @@ export class ConnectionPicker{
   buttons.push({type:2,style:2,custom_id:'relay:connect',label:'Refresh panes'});components.push({type:1,components:buttons});
   return {content:`**Connect terminal**\nThis channel follows the selected pane. Existing channel history is retained; a new binding forwards messages from now on.\n${options.length?`Page ${page+1}/${pages}; ${m.panes.length} panes.`:'No panes available. Start tmux on the server first.'}\nYou can select a pane marked waiting for model, then start Claude or Codex there.`,components,allowedMentions:{parse:[]}};
  }
+ async disconnect(channel){
+  const bindings=this.cfg.bindings.filter(binding=>binding.channel!==channel);
+  const changed=bindings.length!==this.cfg.bindings.length;
+  if(changed){
+   await this.persist({...this.cfg,bindings});
+   this.cfg.bindings=bindings;
+  }
+  for(const [token,menu] of this.menus){
+   if(menu.channel===channel)this.menus.delete(token);
+  }
+  return changed;
+ }
  async select(token,index,channel,owner){
   const menu=this.get(token,channel,owner),old=this.cfg.bindings.find(b=>b.channel===channel);
   if(old?.revision!==menu.revision)throw Error('This channel binding changed. Refresh the pane list.');

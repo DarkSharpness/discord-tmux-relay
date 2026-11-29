@@ -6,7 +6,7 @@ import {createHash} from 'node:crypto';
 import {chatMessage,chunks} from './chat.mjs';
 import {timestamp} from './follow.mjs';
 const source=await readFile(new URL('./bridge.mjs',import.meta.url),'utf8');
-const code=source.slice(source.indexOf('async function poll(b){'),source.indexOf('let polling=false'));
+const code=source.slice(source.indexOf('async function poll('),source.indexOf('let polling=false'));
 const build=new Function('state','validateTarget','stat','open','chatMessage','hash','client','post','save','timestamp',code+';return poll;');
 const hash=s=>createHash('sha256').update(typeof s==='string'?s.trim():s).digest('hex');
 const dir=await mkdtemp(join(tmpdir(),'relay-output-test-')),file=join(dir,'log.jsonl');
